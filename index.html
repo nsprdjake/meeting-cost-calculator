@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meeting Cost Calculator - Track the Real Cost of Meetings</title>
+<meta name="description" content="Real-time meeting cost tracker. See how much your meetings actually cost based on attendee count and hourly rates.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f1f5f9;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-tertiary: #94a3b8;
+    --border: #e2e8f0;
+    --border-focus: #3b82f6;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-light: #eff6ff;
+    --danger: #ef4444;
+    --danger-hover: #dc2626;
+    --success: #10b981;
+    --success-hover: #059669;
+    --warning: #f59e0b;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.04);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.08), 0 8px 10px -6px rgb(0 0 0 / 0.04);
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.6;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+    padding-top: 16px;
+  }
+
+  .header-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 16px;
+    background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+    border-radius: var(--radius-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgb(37 99 235 / 0.3);
+  }
+
+  .header-icon svg {
+    width: 36px;
+    height: 36px;
+    color: white;
+  }
+
+  .header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+
+  .header p {
+    font-size: 14px;
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  /* Card */
+  .card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .card-header {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-tertiary);
+    margin-bottom: 16px;
+  }
+
+  /* Cost Display */
+  .cost-display {
+    text-align: center;
+    padding: 32px 24px;
+  }
+
+  .cost-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+
+  .cost-amount {
+    font-size: 56px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    transition: color 0.3s ease;
+  }
+
+  .cost-amount.running {
+    color: var(--danger);
+  }
+
+  .cost-cents {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .cost-per-second {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+
+  .elapsed-time {
+    font-size: 16px;
+    color: var(--text-secondary);
+    margin-top: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    padding: 6px 16px;
+    background: var(--bg-tertiary);
+    border-radius: 20px;
+    display: inline-block;
+  }
+
+  /* Status indicator */
+  .status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: var(--text-tertiary);
+    vertical-align: middle;
+  }
+
+  .status-dot.running {
+    background: var(--danger);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  .status-dot.paused {
+    background: var(--warning);
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgb(239 68 68 / 0.4); }
+    50% { opacity: 0.8; box-shadow: 0 0 0 6px rgb(239 68 68 / 0); }
+  }
+
+  /* Input Grid */
+  .input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .input-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+
+  .input-group input {
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    -webkit-appearance: none;
+  }
+
+  .input-group input:focus {
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.1);
+  }
+
+  .input-group input:disabled {
+    background: var(--bg-tertiary);
+    color: var(--text-tertiary);
+    cursor: not-allowed;
+  }
+
+  /* Presets */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .preset-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-light);
+  }
+
+  .preset-btn:active {
+    transform: scale(0.98);
+  }
+
+  .preset-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .preset-btn:disabled:hover {
+    border-color: var(--border);
+    background: var(--bg-secondary);
+  }
+
+  .preset-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .preset-detail {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* Controls */
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn {
+    height: 48px;
+    border: none;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-success {
+    background: var(--success);
+    color: white;
+  }
+
+  .btn-success:hover {
+    background: var(--success-hover);
+  }
+
+  .btn-danger {
+    background: var(--danger);
+    color: white;
+  }
+
+  .btn-danger:hover {
+    background: var(--danger-hover);
+  }
+
+  .btn-secondary {
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    background: var(--border);
+    color: var(--text-primary);
+  }
+
+  .btn-full {
+    grid-column: 1 / -1;
+  }
+
+  .btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Actions */
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--text-primary);
+    color: white;
+    padding: 12px 20px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: var(--shadow-xl);
+    z-index: 1000;
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+
+  /* Summary Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / 0.4);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .modal-overlay.show {
+    display: flex;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-xl);
+    padding: 28px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: var(--shadow-xl);
+    animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal h3 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    color: var(--text-primary);
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--bg-tertiary);
+  }
+
+  .summary-row:last-of-type {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .summary-label {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .summary-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary-total {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 2px solid var(--text-primary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .summary-total .summary-label {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .summary-total .summary-value {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .modal-close {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 24px 0;
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  .footer a {
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .footer a:hover {
+    color: var(--accent);
+  }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .container { padding: 16px 12px 40px; }
+    .card { padding: 20px 16px; }
+    .cost-amount { font-size: 44px; }
+    .cost-cents { font-size: 26px; }
+    .cost-display { padding: 24px 16px; }
+    .presets { flex-direction: column; }
+    .preset-btn { flex: auto; }
+    .header h1 { font-size: 20px; }
+  }
+
+  /* Hide number input spinners */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] { -moz-appearance: textfield; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <polyline points="12 6 12 12 16 14"/>
+      </svg>
+    </div>
+    <h1>Meeting Cost Calculator</h1>
+    <p>Track the real cost of your meetings in real time</p>
+  </div>
+
+  <!-- Cost Display -->
+  <div class="card">
+    <div class="cost-display">
+      <div class="cost-label">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Ready</span>
+      </div>
+      <div class="cost-amount" id="costDisplay">
+        $<span id="costDollars">0</span><span class="cost-cents">.<span id="costCents">00</span></span>
+      </div>
+      <div class="cost-per-second" id="costPerSecond">$0.00/sec with 0 attendees</div>
+      <div class="elapsed-time" id="elapsedTime">00:00:00</div>
+    </div>
+  </div>
+
+  <!-- Configuration -->
+  <div class="card">
+    <div class="card-header">Meeting Setup</div>
+    <div class="input-grid">
+      <div class="input-group">
+        <label for="attendees">Attendees</label>
+        <input type="number" id="attendees" value="5" min="1" max="500" step="1">
+      </div>
+      <div class="input-group">
+        <label for="hourlyRate">Avg Hourly Rate ($)</label>
+        <input type="number" id="hourlyRate" value="75" min="1" max="10000" step="1">
+      </div>
+    </div>
+
+    <div class="presets">
+      <button class="preset-btn" onclick="applyPreset(3, 50)" id="preset1">
+        <span class="preset-name">Small Team</span>
+        <span class="preset-detail">3 people &middot; $50/hr</span>
+      </button>
+      <button class="preset-btn" onclick="applyPreset(8, 100)" id="preset2">
+        <span class="preset-name">Manager Mtg</span>
+        <span class="preset-detail">8 people &middot; $100/hr</span>
+      </button>
+      <button class="preset-btn" onclick="applyPreset(5, 200)" id="preset3">
+        <span class="preset-name">Executive</span>
+        <span class="preset-detail">5 people &middot; $200/hr</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="card">
+    <div class="controls" id="controls">
+      <button class="btn btn-success btn-full" id="startBtn" onclick="startTimer()">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start Meeting
+      </button>
+    </div>
+
+    <div class="actions" id="actionsSection" style="display: none;">
+      <button class="btn btn-secondary" onclick="showSummary()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Summary
+      </button>
+      <button class="btn btn-secondary" onclick="copyReport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy Report
+      </button>
+    </div>
+  </div>
+
+  <div class="footer">
+    Meeting Cost Calculator &middot; Because time is money
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Summary Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeSummary(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3>Meeting Summary</h3>
+    <div class="summary-row">
+      <span class="summary-label">Attendees</span>
+      <span class="summary-value" id="sumAttendees">-</span>
+    </div>
+    <div class="summary-row">
+      <span class="summary-label">Avg Hourly Rate</span>
+      <span class="summary-value" id="sumRate">-</span>
+    </div>
+    <div class="summary-row">
+      <span class="summary-label">Duration</span>
+      <span class="summary-value" id="sumDuration">-</span>
+    </div>
+    <div class="summary-row">
+      <span class="summary-label">Cost per Minute</span>
+      <span class="summary-value" id="sumPerMinute">-</span>
+    </div>
+    <div class="summary-total">
+      <span class="summary-label">Total Cost</span>
+      <span class="summary-value" id="sumTotal">-</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="copyReport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy
+      </button>
+      <button class="btn btn-secondary" onclick="shareReport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        Share
+      </button>
+      <button class="btn btn-secondary modal-close" onclick="closeSummary()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // State
+  let isRunning = false;
+  let startTime = null;
+  let elapsedMs = 0;
+  let pausedElapsed = 0;
+  let intervalId = null;
+  let totalCost = 0;
+
+  // DOM refs
+  const costDollars = document.getElementById('costDollars');
+  const costCents = document.getElementById('costCents');
+  const costDisplay = document.getElementById('costDisplay');
+  const costPerSecond = document.getElementById('costPerSecond');
+  const elapsedTime = document.getElementById('elapsedTime');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const controlsEl = document.getElementById('controls');
+  const actionsSection = document.getElementById('actionsSection');
+  const attendeesInput = document.getElementById('attendees');
+  const hourlyRateInput = document.getElementById('hourlyRate');
+
+  function getAttendees() {
+    return Math.max(1, parseInt(attendeesInput.value) || 1);
+  }
+
+  function getHourlyRate() {
+    return Math.max(0, parseFloat(hourlyRateInput.value) || 0);
+  }
+
+  function getCostPerSecond() {
+    return (getAttendees() * getHourlyRate()) / 3600;
+  }
+
+  function formatCurrency(amount) {
+    return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatTime(ms) {
+    const totalSeconds = Math.floor(ms / 1000);
+    const h = Math.floor(totalSeconds / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const s = totalSeconds % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function formatDurationWords(ms) {
+    const totalSeconds = Math.floor(ms / 1000);
+    const h = Math.floor(totalSeconds / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const s = totalSeconds % 60;
+    const parts = [];
+    if (h > 0) parts.push(`${h}h`);
+    if (m > 0) parts.push(`${m}m`);
+    parts.push(`${s}s`);
+    return parts.join(' ');
+  }
+
+  function updateDisplay() {
+    if (isRunning) {
+      elapsedMs = pausedElapsed + (Date.now() - startTime);
+    }
+    totalCost = (elapsedMs / 1000) * getCostPerSecond();
+
+    const formatted = formatCurrency(totalCost);
+    const [dollars, cents] = formatted.split('.');
+    costDollars.textContent = dollars;
+    costCents.textContent = cents;
+
+    elapsedTime.textContent = formatTime(elapsedMs);
+
+    const perSec = getCostPerSecond();
+    costPerSecond.textContent = `$${perSec.toFixed(4)}/sec with ${getAttendees()} attendee${getAttendees() !== 1 ? 's' : ''}`;
+  }
+
+  function setInputsDisabled(disabled) {
+    attendeesInput.disabled = disabled;
+    hourlyRateInput.disabled = disabled;
+    document.querySelectorAll('.preset-btn').forEach(b => b.disabled = disabled);
+  }
+
+  function startTimer() {
+    isRunning = true;
+    startTime = Date.now();
+    costDisplay.classList.add('running');
+    statusDot.className = 'status-dot running';
+    statusText.textContent = 'Meeting in progress';
+    setInputsDisabled(true);
+    actionsSection.style.display = 'grid';
+
+    controlsEl.innerHTML = `
+      <button class="btn btn-danger" id="stopBtn" onclick="stopTimer()">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" style="width:18px;height:18px"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+        Stop
+      </button>
+      <button class="btn btn-secondary" id="resetBtn" onclick="resetTimer()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Reset
+      </button>
+    `;
+
+    intervalId = setInterval(updateDisplay, 100);
+    updateDisplay();
+  }
+
+  function stopTimer() {
+    isRunning = false;
+    pausedElapsed = elapsedMs;
+    clearInterval(intervalId);
+    costDisplay.classList.remove('running');
+    statusDot.className = 'status-dot paused';
+    statusText.textContent = 'Meeting ended';
+
+    controlsEl.innerHTML = `
+      <button class="btn btn-success" onclick="resumeTimer()">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" style="width:18px;height:18px"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Resume
+      </button>
+      <button class="btn btn-secondary" onclick="resetTimer()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Reset
+      </button>
+    `;
+  }
+
+  function resumeTimer() {
+    isRunning = true;
+    startTime = Date.now();
+    costDisplay.classList.add('running');
+    statusDot.className = 'status-dot running';
+    statusText.textContent = 'Meeting in progress';
+
+    controlsEl.innerHTML = `
+      <button class="btn btn-danger" onclick="stopTimer()">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" style="width:18px;height:18px"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+        Stop
+      </button>
+      <button class="btn btn-secondary" onclick="resetTimer()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Reset
+      </button>
+    `;
+
+    intervalId = setInterval(updateDisplay, 100);
+  }
+
+  function resetTimer() {
+    isRunning = false;
+    clearInterval(intervalId);
+    startTime = null;
+    elapsedMs = 0;
+    pausedElapsed = 0;
+    totalCost = 0;
+
+    costDollars.textContent = '0';
+    costCents.textContent = '00';
+    costDisplay.classList.remove('running');
+    elapsedTime.textContent = '00:00:00';
+    statusDot.className = 'status-dot';
+    statusText.textContent = 'Ready';
+    setInputsDisabled(false);
+    actionsSection.style.display = 'none';
+
+    controlsEl.innerHTML = `
+      <button class="btn btn-success btn-full" onclick="startTimer()">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" style="width:18px;height:18px"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start Meeting
+      </button>
+    `;
+
+    updateDisplay();
+  }
+
+  function applyPreset(attendees, rate) {
+    attendeesInput.value = attendees;
+    hourlyRateInput.value = rate;
+    updateDisplay();
+    showToast(`Preset applied: ${attendees} attendees at $${rate}/hr`);
+  }
+
+  function buildReport() {
+    const date = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const time = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    return [
+      `Meeting Cost Report`,
+      `${'='.repeat(30)}`,
+      `Date: ${date}`,
+      `Time: ${time}`,
+      ``,
+      `Attendees: ${getAttendees()}`,
+      `Avg Hourly Rate: $${formatCurrency(getHourlyRate())}`,
+      `Duration: ${formatDurationWords(elapsedMs)}`,
+      `Cost per Minute: $${formatCurrency(getCostPerSecond() * 60)}`,
+      ``,
+      `TOTAL COST: $${formatCurrency(totalCost)}`,
+      ``,
+      `Generated by Meeting Cost Calculator`,
+      `https://meeting-cost.nsprd.com`
+    ].join('\n');
+  }
+
+  function showSummary() {
+    document.getElementById('sumAttendees').textContent = getAttendees();
+    document.getElementById('sumRate').textContent = `$${formatCurrency(getHourlyRate())}`;
+    document.getElementById('sumDuration').textContent = formatDurationWords(elapsedMs);
+    document.getElementById('sumPerMinute').textContent = `$${formatCurrency(getCostPerSecond() * 60)}`;
+    document.getElementById('sumTotal').textContent = `$${formatCurrency(totalCost)}`;
+    document.getElementById('modalOverlay').classList.add('show');
+  }
+
+  function closeSummary(e) {
+    if (!e || e.target === document.getElementById('modalOverlay')) {
+      document.getElementById('modalOverlay').classList.remove('show');
+    }
+  }
+
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText(buildReport());
+      showToast('Report copied to clipboard');
+    } catch {
+      showToast('Could not copy to clipboard');
+    }
+  }
+
+  async function shareReport() {
+    const report = buildReport();
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Meeting Cost Report', text: report });
+      } catch {
+        await copyReport();
+      }
+    } else {
+      await copyReport();
+    }
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  // Update cost/sec display on input change
+  attendeesInput.addEventListener('input', updateDisplay);
+  hourlyRateInput.addEventListener('input', updateDisplay);
+
+  // Keyboard shortcut: Space to start/stop
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (isRunning) stopTimer();
+      else if (pausedElapsed > 0) resumeTimer();
+      else startTimer();
+    }
+    if (e.code === 'KeyR' && !isRunning && pausedElapsed > 0) {
+      e.preventDefault();
+      resetTimer();
+    }
+    if (e.code === 'Escape') {
+      closeSummary();
+    }
+  });
+
+  // Initialize display
+  updateDisplay();
+</script>
+
+</body>
+</html>
